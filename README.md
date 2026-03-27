@@ -73,7 +73,7 @@ The database will be created automatically when the application starts. The sche
 
 contacts table with id, name, and phone columns
 
-###Step 6: Run the Application
+### Step 6: Run the Application
 
 ```bash
 python app.py

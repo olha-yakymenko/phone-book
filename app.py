@@ -9,7 +9,6 @@ from dotenv import load_dotenv
 from database import Database
 from models import Contact
 
-# Konfiguracja logowania
 logging.basicConfig(
     level=logging.DEBUG,
     format='%(asctime)s - %(levelname)s - %(message)s',
@@ -34,7 +33,7 @@ else:
     try:
         from google import genai
         client = genai.Client(api_key=GEMINI_API_KEY)
-        logger.info("✓ Gemini client initialized")
+        logger.info("Gemini client initialized")
     except ImportError:
         logger.warning("google-genai package not installed")
         client = None
@@ -77,7 +76,7 @@ def normalize_name(name):
 
 def parse_command_with_llm(command):
     """Parse natural language command using Gemini"""
-    logger.info(f"🤖 Parsing with LLM: '{command}'")
+    logger.info(f"Parsing with LLM: '{command}'")
     
     if not client:
         logger.warning("No Gemini client available")
@@ -120,11 +119,11 @@ def parse_command_with_llm(command):
         json_str = re.sub(r'\s*```$', '', json_str)
         
         parsed = json.loads(json_str)
-        logger.info(f"✅ LLM parsed: {parsed}")
+        logger.info(f"LLM parsed: {parsed}")
         return parsed, None
     except Exception as e:
         error_msg = str(e).lower()
-        logger.error(f"❌ LLM error: {e}")
+        logger.error(f"LLM error: {e}")
         if 'quota' in error_msg or 'exceeded' in error_msg or '429' in error_msg or 'rate' in error_msg:
             return None, "QUOTA_EXCEEDED"
         elif 'resource' in error_msg and 'exhausted' in error_msg:
@@ -134,16 +133,14 @@ def parse_command_with_llm(command):
 
 def parse_command_fallback(command):
     """Fallback parser when AI is unavailable"""
-    logger.info(f"📝 Parsing with fallback parser: '{command}'")
+    logger.info(f"Parsing with fallback parser: '{command}'")
     command_original = command
     command_lower = command.lower().strip()
     
-    # List all contacts
     if any(word in command_lower for word in ['show all', 'list all', 'display all', 'view all', 'all contacts']):
-        logger.info("✅ Fallback: detected LIST action")
+        logger.info("Fallback: detected LIST action")
         return {'action': 'list', 'name': None, 'phone': None}
     
-    # EDIT patterns - MUST come BEFORE search patterns
     edit_patterns = [
         (r'(?:change|edit|update)\s+([a-zA-Z\s]+?)(?:\'s)?\s+number\s+to\s+(\d[\d\s\-]+)', 'edit pattern 1'),
         (r'(?:change|edit|update)\s+number\s+for\s+([a-zA-Z\s]+?)\s+to\s+(\d[\d\s\-]+)', 'edit pattern 2'),
@@ -158,10 +155,9 @@ def parse_command_fallback(command):
             name = re.sub(r'[?.,!;:]$', '', name)
             phone = match.group(2).strip()
             phone = re.sub(r'\s+', '', phone)
-            logger.info(f"✅ Fallback: detected EDIT action using {pattern_name} - name='{name}', phone='{phone}'")
+            logger.info(f"Fallback: detected EDIT action using {pattern_name} - name='{name}', phone='{phone}'")
             return {'action': 'edit', 'name': name, 'phone': phone}
     
-    # ADD patterns
     add_patterns = [
         r'add\s+([a-zA-Z\s]+?)\s+(?:with\s+)?(?:number\s+)?(\d[\d\s\-]+)',
         r'create\s+([a-zA-Z\s]+?)\s+(?:with\s+)?(?:number\s+)?(\d[\d\s\-]+)',
@@ -170,10 +166,9 @@ def parse_command_fallback(command):
     for pattern in add_patterns:
         match = re.search(pattern, command_original, re.IGNORECASE)
         if match:
-            logger.info(f"✅ Fallback: detected ADD action - name='{match.group(1).strip()}', phone='{match.group(2).strip()}'")
+            logger.info(f"Fallback: detected ADD action - name='{match.group(1).strip()}', phone='{match.group(2).strip()}'")
             return {'action': 'add', 'name': match.group(1).strip(), 'phone': match.group(2).strip()}
     
-    # DELETE patterns
     delete_patterns = [
         r'delete\s+([a-zA-Z\s]+?)(?:\?|\s|$)',
         r'remove\s+([a-zA-Z\s]+?)(?:\?|\s|$)'
@@ -184,10 +179,9 @@ def parse_command_fallback(command):
             name = match.group(1).strip()
             name = re.sub(r'[?.,!;:]$', '', name)
             if name.lower() not in ['phone', 'number', 'contact', '']:
-                logger.info(f"✅ Fallback: detected DELETE action - name='{name}'")
+                logger.info(f"Fallback: detected DELETE action - name='{name}'")
                 return {'action': 'delete', 'name': name, 'phone': None}
     
-    # SEARCH patterns - now after edit patterns
     search_patterns = [
         (r'(?:what is|find|search|get|lookup|show me)\s+(?:the\s+)?(?:phone\s+)?(?:number\s+)?(?:for\s+)?([a-zA-Z\s]+?)(?:\?|\s|$)', 'search pattern 1'),
         (r'(?:phone|number)\s+(?:for|of)\s+([a-zA-Z\s]+?)(?:\?|\s|$)', 'search pattern 2'),
@@ -202,10 +196,10 @@ def parse_command_fallback(command):
             name = re.sub(r'[?.,!;:]$', '', name)
             name = re.sub(r'\s+$', '', name)
             if name.lower() not in ['phone', 'number', 'contact', 'the', 'for', '']:
-                logger.info(f"✅ Fallback: detected SEARCH action using {pattern_name} - name='{name}'")
+                logger.info(f"Fallback: detected SEARCH action using {pattern_name} - name='{name}'")
                 return {'action': 'search', 'name': name, 'phone': None}
     
-    logger.warning(f"❌ Fallback: no pattern matched for command: '{command}'")
+    logger.warning(f"Fallback: no pattern matched for command: '{command}'")
     return None
 
 def find_contact_by_name(contacts, search_name):
@@ -221,14 +215,14 @@ def find_contact_by_name(contacts, search_name):
         logger.debug(f"Checking contact: '{contact.name}' (normalized: '{contact_normalized}')")
         
         if contact_normalized == search_normalized:
-            logger.info(f"✅ Found exact match: {contact.name}")
+            logger.info(f"Found exact match: {contact.name}")
             return contact
         
         if search_normalized in contact_normalized or contact_normalized in search_normalized:
-            logger.info(f"✅ Found fuzzy match: {contact.name}")
+            logger.info(f"Found fuzzy match: {contact.name}")
             return contact
     
-    logger.warning(f"❌ No contact found for '{search_name}'")
+    logger.warning(f"No contact found for '{search_name}'")
     return None
 
 @app.route('/')
@@ -242,7 +236,7 @@ def process_command():
     command = data.get('command', '').strip()
     
     logger.info(f"=" * 50)
-    logger.info(f"📨 Received command: '{command}'")
+    logger.info(f"Received command: '{command}'")
     
     if not command:
         logger.warning("Empty command received")
@@ -294,7 +288,7 @@ def process_command():
         }), 200
     
     action = parsed.get('action', '').lower()
-    logger.info(f"🎯 Detected action: '{action}'")
+    logger.info(f"Detected action: '{action}'")
     
     action_map = {
         'show': 'list', 'display': 'list', 'all': 'list', 'view': 'list', 'getall': 'list',
@@ -306,7 +300,7 @@ def process_command():
     
     if action in action_map:
         action = action_map[action]
-        logger.info(f"📌 Mapped action to: '{action}'")
+        logger.info(f"Mapped action to: '{action}'")
     
     name = parsed.get('name')
     phone = parsed.get('phone')
@@ -314,15 +308,15 @@ def process_command():
     if name:
         name = name.strip()
         name = re.sub(r'[?.,!;:]$', '', name)
-        logger.info(f"📛 Processed name: '{name}'")
+        logger.info(f"Processed name: '{name}'")
     if phone:
         phone = phone.strip()
         phone = re.sub(r'\s+', '', phone)
-        logger.info(f"📞 Processed phone: '{phone}'")
+        logger.info(f"Processed phone: '{phone}'")
     
     try:
         if action == 'add':
-            logger.info(f"➕ Executing ADD for name='{name}', phone='{phone}'")
+            logger.info(f"Executing ADD for name='{name}', phone='{phone}'")
             if not name or not phone:
                 return jsonify({'success': False, 'message': 'Missing name or phone number. Example: "Add John with number 123456789"'}), 200
             
@@ -334,7 +328,7 @@ def process_command():
             return jsonify({'success': success, 'message': message, 'fallback_mode': used_fallback})
         
         elif action == 'search':
-            logger.info(f"🔍 Executing SEARCH for name='{name}'")
+            logger.info(f"Executing SEARCH for name='{name}'")
             if not name:
                 return jsonify({'success': False, 'message': 'Please specify a name to search for. Example: "Search John"'}), 200
             
@@ -345,20 +339,20 @@ def process_command():
             contact = find_contact_by_name(contacts, name)
             
             if contact:
-                logger.info(f"✅ Found contact: {contact.name} - {contact.phone}")
+                logger.info(f"Found contact: {contact.name} - {contact.phone}")
                 return jsonify({
                     'success': True, 
-                    'message': f"📞 {contact.name}: {contact.phone}", 
+                    'message': f"{contact.name}: {contact.phone}", 
                     'contact': contact.to_dict(),
                     'fallback_mode': used_fallback
                 })
             else:
                 available_names = ', '.join([c.name for c in contacts[:5]]) if contacts else 'none'
-                logger.warning(f"❌ Contact not found: '{name}'. Available: {available_names}")
+                logger.warning(f"Contact not found: '{name}'. Available: {available_names}")
                 return jsonify({'success': False, 'message': f'No contact found for "{name}". Available contacts: {available_names}'}), 200
         
         elif action == 'delete':
-            logger.info(f"🗑️ Executing DELETE for name='{name}'")
+            logger.info(f"Executing DELETE for name='{name}'")
             if not name:
                 return jsonify({'success': False, 'message': 'Please specify a name to delete. Example: "Delete John"'}), 200
             
@@ -378,11 +372,11 @@ def process_command():
                 return jsonify({'success': success, 'message': message, 'fallback_mode': used_fallback})
             else:
                 available_names = ', '.join([c.name for c in contacts[:5]]) if contacts else 'none'
-                logger.warning(f"❌ Contact not found for deletion: '{name}'. Available: {available_names}")
+                logger.warning(f"Contact not found for deletion: '{name}'. Available: {available_names}")
                 return jsonify({'success': False, 'message': f'No contact found for "{name}". Available contacts: {available_names}'}), 200
         
         elif action == 'edit':
-            logger.info(f"✏️ Executing EDIT for name='{name}', phone='{phone}'")
+            logger.info(f"Executing EDIT for name='{name}', phone='{phone}'")
             if not name or not phone:
                 return jsonify({'success': False, 'message': 'Missing name or phone number. Example: "Change John\'s number to 987654321"'}), 200
             
@@ -403,7 +397,6 @@ def process_command():
                 logger.info(f"EDIT result: success={success}, message={message}")
                 
                 if success:
-                    # Verify the update
                     def verify_operation():
                         return db.get_contact_by_id(contact.id)
                     
@@ -412,7 +405,7 @@ def process_command():
                     
                     return jsonify({
                         'success': True, 
-                        'message': f'✅ Successfully changed {contact.name}\'s number from {contact.phone} to {phone}',
+                        'message': f'Successfully changed {contact.name}\'s number from {contact.phone} to {phone}',
                         'contacts': [c.to_dict() for c in with_retry(lambda: db.get_all_contacts())],
                         'fallback_mode': used_fallback
                     })
@@ -420,11 +413,11 @@ def process_command():
                     return jsonify({'success': False, 'message': message, 'fallback_mode': used_fallback})
             else:
                 available_names = ', '.join([c.name for c in contacts[:5]]) if contacts else 'none'
-                logger.warning(f"❌ Contact not found for edit: '{name}'. Available: {available_names}")
+                logger.warning(f"Contact not found for edit: '{name}'. Available: {available_names}")
                 return jsonify({'success': False, 'message': f'No contact found for "{name}". Available contacts: {available_names}'}), 200
         
         elif action == 'list':
-            logger.info("📋 Executing LIST all contacts")
+            logger.info("Executing LIST all contacts")
             def list_operation():
                 return db.get_all_contacts()
             
